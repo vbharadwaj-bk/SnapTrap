@@ -35,12 +35,17 @@ class Simulator:
         container_top = center[1] - container_height / 2
         container_bottom = center[1] + container_height / 2
 
+        friction = 0.5
+
         static_lines = [
             pymunk.Segment(space.static_body, Vec2d(container_left, container_top), Vec2d(container_left, container_bottom), 1.0),
             pymunk.Segment(space.static_body, Vec2d(container_right, container_top), Vec2d(container_right, container_bottom), 1.0),
             pymunk.Segment(space.static_body, Vec2d(container_left, container_bottom), Vec2d(container_right, container_bottom), 1.0),
         ]
         space.add(*static_lines)
+
+        for line in static_lines:
+            line.friction = friction
 
         pegs = [10] * 18 + [15] * 18 + [20] * 18 
         random.shuffle(pegs)
@@ -59,6 +64,7 @@ class Simulator:
                 body.position = x, 20
                 shape = pymunk.Circle(body, radius)
                 shape.density = 10
+                shape.friction = friction
 
                 color = None
                 if radius == 10:
@@ -82,14 +88,14 @@ class Simulator:
 
             if current_ball >= len(pegs) and not added_snapper and ticks_to_next_ball <= 0:
                 # Add a rectangle that sits on top of the container
-                rect_width, rect_height = container_width - 10, 20
+                rect_width, rect_height = container_width - 5, 20
                 rect_x, rect_y = center[0] - rect_width / 2, container_top
-                body = pymunk.Body()
+                body = pymunk.Body(mass=10, moment=float('inf'))
                 body.position = rect_x + rect_width / 2, rect_y + rect_height / 2
                 shape = pymunk.Poly.create_box(body, (rect_width, rect_height))
                 shape.color = pygame.Color("grey")
-                shape.density = 10
                 space.add(body, shape)
+                shape.friction = friction
                 added_snapper = True
 
             for event in pygame.event.get():
