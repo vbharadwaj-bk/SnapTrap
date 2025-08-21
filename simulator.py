@@ -42,28 +42,68 @@ class Simulator:
         ]
         space.add(*static_lines)
 
-        ticks_to_next_ball = 10
+        pegs = [10] * 18 + [15] * 18 + [20] * 18 
+        random.shuffle(pegs)
+
+        max_ball_radius = 20
+        ball_tick_spacing = 10
+        ticks_to_next_ball = ball_tick_spacing
+        current_ball = 0
+        added_snapper = False
+
         while running:
+            if ticks_to_next_ball <= 0 and current_ball < len(pegs):
+                radius = pegs[current_ball]
+                body = pymunk.Body()
+                x = random.randint(container_left + max_ball_radius, container_right - max_ball_radius)
+                body.position = x, 20
+                shape = pymunk.Circle(body, radius)
+                shape.density = 10
+
+                color = None
+                if radius == 10:
+                    color = "orange"
+                elif radius == 15:
+                    color = "blue"
+                else:
+                    color = "red"
+
+                shape.color = pygame.Color(color)
+                space.add(body, shape)
+                balls.append(shape)
+                current_ball += 1
+
+                if current_ball == len(pegs):
+                    ticks_to_next_ball = 40
+                else:
+                    ticks_to_next_ball = ball_tick_spacing
+
+            ticks_to_next_ball -= 1
+
+            if current_ball >= len(pegs) and not added_snapper and ticks_to_next_ball <= 0:
+                # Add a rectangle that sits on top of the container
+                rect_width, rect_height = container_width - 10, 20
+                rect_x, rect_y = center[0] - rect_width / 2, container_top
+                body = pymunk.Body()
+                body.position = rect_x + rect_width / 2, rect_y + rect_height / 2
+                shape = pymunk.Poly.create_box(body, (rect_width, rect_height))
+                shape.color = pygame.Color("grey")
+                shape.density = 10
+                space.add(body, shape)
+                added_snapper = True
+
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     running = False
                 elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
                     running = False
-                elif event.type == pygame.KEYDOWN and event.key == pygame.K_p:
-                    pygame.image.save(screen, "point_query.png")
-
-            ticks_to_next_ball -= 1
-            if ticks_to_next_ball <= 0:
-                ticks_to_next_ball = 100
-                radius = 25
-                body = pymunk.Body()
-                x = random.randint(115, 350)
-                body.position = x, 200
-                shape = pymunk.Circle(body, radius)
-                shape.density = 10
-                shape.color = pygame.Color("lightgrey")
-                space.add(body, shape)
-                balls.append(shape)
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    mouse_pos = pymunk.pygame_util.get_mouse_pos(screen)
+                    max_distance = 50
+                    info = space.point_query_nearest(mouse_pos, max_distance, pymunk.ShapeFilter())
+                    if info is not None and isinstance(info.shape, pymunk.Circle):
+                        space.remove(info.shape, info.shape.body)
+                        balls.remove(info.shape)
 
             ### Clear screen
             screen.fill(pygame.Color("white"))
@@ -73,7 +113,7 @@ class Simulator:
 
             balls_to_remove = []
             for ball in balls:
-                if ball.body.position.y > 400:
+                if ball.body.position.y > height - 10:
                     balls_to_remove.append(ball)
 
             for ball in balls_to_remove:
